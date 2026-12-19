@@ -105,6 +105,7 @@ final class ArgumentBuilderTest extends TestCase
             'gemini-4-neon-xhigh', 'GEMINI-4-HYDROGEN-XHIGH', 'gemini-future-max',
             'gemini-pro-orchestrator', 'gemini-pro-orchestrator-argon',
             'gemini-pro-orchestrator-neon', 'GEMINI-PRO-ORCHESTRATOR-NEON',
+            'Orchestrator (Carbon)', 'ORCHESTRATOR (NEON)',
         ] as $model) {
             yield $model => [$model];
         }
@@ -135,6 +136,7 @@ final class ArgumentBuilderTest extends TestCase
             'gemini-3.8-flash', 'gemini-3.1-pro', 'custom-model', 'custom-high',
             'vendor/custom-thinking', 'claude-future-thinking', 'claude-opus-4-6',
             'gpt-oss-120b-medium', 'gemini-pro-orchestrator-custom',
+            'gemini-api://project/custom-high',
         ] as $model) {
             yield $model => [$model];
         }
@@ -183,7 +185,8 @@ final class ArgumentBuilderTest extends TestCase
                 session: (new SessionOptions)->withMode($mode),
             ));
 
-            self::assertContains('--mode='.$mode->value, $command);
+            self::assertContains($mode === ExecutionMode::Default ? '--settings={"agentMode":""}' : '--mode='.$mode->value, $command);
+            self::assertNotContains('--mode=default', $command);
         }
     }
 

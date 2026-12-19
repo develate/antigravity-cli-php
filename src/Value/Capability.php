@@ -7,10 +7,8 @@ namespace Develate\AntigravityCli\Value;
 /**
  * What the Antigravity CLI can and cannot be asked to do through this SDK.
  *
- * The unsupported entries are unsupported because the CLI's headless interface
- * offers no way to express them, not because the SDK has not got to them yet.
- * Emulating them by inventing protocol messages is what this list exists to
- * prevent.
+ * Capabilities describe the SDK interface. Individual commands can still
+ * depend on the CLI version, host or account.
  */
 enum Capability: string
 {
@@ -42,7 +40,7 @@ enum Capability: string
     /** No headless interface forks or rewinds a conversation. */
     case ForkConversation = 'fork_conversation';
     case RewindConversation = 'rewind_conversation';
-    /** Authentication is managed by the CLI itself, not through a headless command. */
+    /** Credential changes remain with the CLI. */
     case ManagedAuthentication = 'managed_authentication';
 
     public function isSupported(): bool
@@ -81,7 +79,7 @@ enum Capability: string
             self::ImageInput => 'The Antigravity CLI accepts no image input in print mode.',
             self::ForkConversation => 'The Antigravity CLI cannot fork a conversation; only resuming an existing one by id is supported.',
             self::RewindConversation => 'The Antigravity CLI cannot rewind a conversation.',
-            self::ManagedAuthentication => 'Antigravity signs in through its own CLI, storing Google credentials in the operating system keyring. There is no headless login or logout command to drive.',
+            self::ManagedAuthentication => 'The SDK leaves credential changes to the CLI. Use agy login or agy logout with CLI 1.5.28 or later.',
             default => null,
         };
     }

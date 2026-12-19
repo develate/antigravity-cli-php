@@ -43,6 +43,9 @@ final readonly class Result
         public RunMetadata $metadata,
         public ?int $exitCode,
         public ?string $finishedReason = null,
+        public mixed $structuredOutput = null,
+        public array|bool|null $jsonSchema = null,
+        public ?string $rawStatus = null,
     ) {
     }
 
@@ -75,6 +78,7 @@ final readonly class Result
                 is_string($line) ? $line : '',
                 $call->failed(),
                 $call->error?->message,
+                $call->output,
             );
         }
 

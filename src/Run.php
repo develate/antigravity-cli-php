@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace Develate\AntigravityCli;
 
 use Develate\AntigravityCli\Event\Event;
+use Develate\AntigravityCli\Event\InitEvent;
+use Develate\AntigravityCli\Event\ResultEvent;
 use Develate\AntigravityCli\Exception\ProcessFailed;
 use Develate\AntigravityCli\Exception\RunFailed;
 use Develate\AntigravityCli\Process\ProcessResult;
+use Develate\AntigravityCli\Transport\RunMode;
 use Develate\AntigravityCli\Transport\RunRequest;
 use Develate\AntigravityCli\Transport\Transport;
+use Develate\AntigravityCli\Value\ResultStatus;
 use Develate\AntigravityCli\Value\RunMetadata;
 use Develate\AntigravityCli\Value\Usage;
 
@@ -133,6 +137,15 @@ final class Run implements \IteratorAggregate
             );
 
             foreach ($stream as $event) {
+                // Older CLIs can silently start another conversation on a stale ID.
+                // Only root envelopes identify the session. Steps can belong to subagents.
+                if ($this->request->mode === RunMode::Resume
+                    && ($event instanceof InitEvent || $event instanceof ResultEvent)
+                    && $event->conversationId !== ''
+                    && $event->conversationId !== $this->request->conversationId) {
+                    throw new RunFailed(ResultStatus::Error->value, 'Antigravity returned a different conversation while resuming.');
+                }
+
                 $builder->add($event);
                 $this->events[] = $event;
                 foreach ($this->listeners as $listener) {

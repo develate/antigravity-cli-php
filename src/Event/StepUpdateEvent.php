@@ -34,6 +34,7 @@ final readonly class StepUpdateEvent implements Event
         public ?float $durationSeconds,
         public ?Usage $usage,
         private array $raw,
+        public ?string $toolOutput = null,
     ) {
     }
 
@@ -62,6 +63,7 @@ final readonly class StepUpdateEvent implements Event
             durationSeconds: is_numeric($duration) ? (float) $duration : null,
             usage: $usage === null ? null : Usage::fromArray($usage),
             raw: $payload,
+            toolOutput: is_string($info['output'] ?? null) ? $info['output'] : null,
         );
     }
 

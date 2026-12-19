@@ -21,6 +21,7 @@ use Develate\AntigravityCli\Value\AgentInfo;
 use Develate\AntigravityCli\Value\Capability;
 use Develate\AntigravityCli\Value\CapabilitySet;
 use Develate\AntigravityCli\Value\ModelInfo;
+use Develate\AntigravityCli\Value\OutputFormat;
 
 /**
  * The entry point: an `agy` binary plus the environment it runs under.
@@ -249,6 +250,24 @@ final class Antigravity
             diagnostics: $output->stderr,
             exitCode: $output->exitCode,
         );
+    }
+
+    /** CLI 1.5.28+. Preserve exit 1 for signed-out accounts. */
+    public function loginStatus(?float $timeout = null): CommandOutput
+    {
+        return $this->runner->tryRun(['login', '--status'], $timeout ?? 30.0);
+    }
+
+    /** Raw account quota report (CLI 1.5.22+). */
+    public function usage(OutputFormat $format = OutputFormat::Json, ?float $timeout = null): CommandOutput
+    {
+        return $this->runner->tryRun(['usage', '--output-format='.$format->value], $timeout ?? 120.0);
+    }
+
+    /** List locally saved conversations and disk usage (CLI 1.5.19+). */
+    public function conversations(?float $timeout = null): CommandOutput
+    {
+        return $this->runner->tryRun(['conversations', 'list'], $timeout ?? 60.0);
     }
 
     public function changelog(?float $timeout = null): CommandOutput

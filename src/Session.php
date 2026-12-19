@@ -98,7 +98,7 @@ final class Session
                 }
                 // Next turn's baseline, so a cumulative total can be turned into
                 // that turn's own consumption if its steps report none.
-                $this->usageBaseline = $result->cumulativeUsage ?? $this->usageBaseline;
+                $this->usageBaseline = $result->cumulativeUsage?->isEmpty() ? null : $result->cumulativeUsage;
             },
             usageBaseline: $this->usageBaseline,
         );

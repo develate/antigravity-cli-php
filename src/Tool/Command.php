@@ -10,6 +10,7 @@ final readonly class Command
         public string $commandLine,
         public bool $failed,
         public ?string $error = null,
+        public ?string $output = null,
     ) {
     }
 }

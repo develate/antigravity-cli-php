@@ -12,12 +12,31 @@ use Develate\AntigravityCli\Event\StepUpdateEvent;
 use Develate\AntigravityCli\Event\UnknownEvent;
 use Develate\AntigravityCli\Exception\InvalidStreamJson;
 use Develate\AntigravityCli\Tests\Support\Fixtures;
+use Develate\AntigravityCli\Value\ResultStatus;
 use Develate\AntigravityCli\Value\StepState;
 use Develate\AntigravityCli\Value\StepType;
 use PHPUnit\Framework\TestCase;
 
 final class EventParserTest extends TestCase
 {
+    public function test_documented_statuses_and_original_spelling_are_preserved(): void
+    {
+        foreach ([
+            'CANCELED' => ResultStatus::Cancelled,
+            'CANCELLED' => ResultStatus::Cancelled,
+            'INTERRUPTED' => ResultStatus::Interrupted,
+            'INVALID' => ResultStatus::Invalid,
+            'WAITING' => ResultStatus::Waiting,
+            'RUNNING' => ResultStatus::Running,
+            'FUTURE' => ResultStatus::Unknown,
+        ] as $wire => $status) {
+            $event = ResultEvent::fromArray(['result' => ['status' => $wire]]);
+            self::assertSame($status, $event->status);
+            self::assertFalse($event->status->isSuccess());
+            self::assertSame($wire, $event->raw()['result']['status']);
+        }
+    }
+
     public function test_it_reads_the_init_event(): void
     {
         $events = (new EventParser)->parseLine(Fixtures::init());

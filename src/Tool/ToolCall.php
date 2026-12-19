@@ -21,6 +21,7 @@ final class ToolCall
         public StepState $state = StepState::Active,
         public ?ToolError $error = null,
         public ?float $durationSeconds = null,
+        public ?string $output = null,
     ) {
     }
 

@@ -26,10 +26,13 @@ final class ModelCapabilities
             'gemini-pro-orchestrator',
             'gemini-pro-orchestrator-argon',
             'gemini-pro-orchestrator-neon',
+            'orchestrator (carbon)',
+            'orchestrator (neon)',
         ], true)) {
             return false;
         }
 
-        return preg_match('/^gemini-.+-(low|medium|high|xhigh|max)$/i', $model ?? '') !== 1;
+        // A custom model URL can end in a tier name without encoding an effort.
+        return preg_match('/^gemini-[^:\/]+-(low|medium|high|xhigh|max)$/i', $model ?? '') !== 1;
     }
 }

@@ -15,11 +15,70 @@ use Develate\AntigravityCli\Tests\Support\Fixtures;
 use Develate\AntigravityCli\Tests\Support\ScriptedTransport;
 use Develate\AntigravityCli\Transport\RunMode;
 use Develate\AntigravityCli\Value\ResultStatus;
+use Develate\AntigravityCli\Value\StepType;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class SessionTest extends TestCase
 {
+    public function test_missing_conversation_preserves_the_failure_and_requested_id(): void
+    {
+        $transport = new ScriptedTransport([[
+            '{"event":"result","result":{"conversation_id":"missing","status":"ERROR","error":"conversation not found","finished_reason":"error","num_turns":0}}',
+        ]], 1);
+        $session = new Session($transport, new SessionOptions, conversationId: 'missing');
+        $run = $session->stream('continue');
+
+        self::assertSame(1, $run->result()->exitCode);
+        self::assertSame('missing', $session->id());
+        self::assertCount(1, $transport->requests);
+        $this->expectException(RunFailed::class);
+        $this->expectExceptionMessage('conversation not found');
+        $run->resultOrFail();
+    }
+
+    public function test_resume_never_switches_to_a_replacement_conversation(): void
+    {
+        foreach ([Fixtures::init(), '{"event":"result","result":{"conversation_id":"other","status":"SUCCESS"}}'] as $line) {
+            $session = new Session(new ScriptedTransport([[$line]]), new SessionOptions, conversationId: 'original');
+            try {
+                $session->query('continue');
+                self::fail('Unexpected replacement conversation.');
+            } catch (RunFailed $failure) {
+                self::assertStringContainsString('different conversation', $failure->getMessage());
+                self::assertSame('original', $session->id());
+            }
+        }
+    }
+
+    public function test_empty_usage_does_not_make_the_next_cumulative_reading_a_turn_total(): void
+    {
+        $session = $this->session([
+            ['{"event":"result","result":{"status":"SUCCESS","num_turns":1,"usage":{"input_tokens":10}}}'],
+            ['{"event":"result","result":{"status":"SUCCESS","num_turns":2,"usage":{}}}'],
+            ['{"event":"result","result":{"status":"SUCCESS","num_turns":3,"usage":{"input_tokens":60}}}'],
+        ]);
+        $session->query('first');
+        $session->query('second');
+        self::assertNull($session->query('third')->usage);
+    }
+
+    public function test_structured_values_and_command_output_survive_the_stream(): void
+    {
+        $result = $this->session([[
+            '{"event":"step_update","step_update":{"step_index":1,"step_type":"tool","state":"DONE","tool_name":"run_command","tool_info":{"parameters":{"CommandLine":"pwd"},"output":"/work"}}}',
+            '{"event":"step_update","step_update":{"step_index":2,"step_type":"checkpoint","state":"DONE","usage":{"input_tokens":2}}}',
+            '{"event":"result","result":{"status":"SUCCESS","response":"false","structured_output":false,"json_schema":{"type":"boolean"}}}',
+        ]])->query('check');
+
+        self::assertSame('/work', $result->commands()[0]->output);
+        self::assertSame(StepType::Checkpoint, $result->events[1]->stepType);
+        self::assertSame(2, $result->usage?->inputTokens);
+        self::assertFalse($result->structuredOutput);
+        self::assertSame(['type' => 'boolean'], $result->jsonSchema);
+        self::assertSame('false', $result->text);
+    }
+
     public function test_a_turn_yields_its_text_and_conversation_id(): void
     {
         $session = $this->session([Fixtures::simpleTurn()]);

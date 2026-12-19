@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-18
+
+- Reviewed stable CLI releases through 1.6.0. Request Default mode via per-session settings, reject unexpected conversation changes on resume and discard empty usage baselines.
+- Preserve documented result statuses, structured responses, schemas, command output and checkpoint steps. Recognize Orchestrator names and distinguish custom model URLs from fixed effort variants.
+- Add explicit read-only login status, quota output and saved conversation commands. Credential and history changes remain user-managed.
+
 ## 1.3.0 - 2026-11-19
 
 - Align the SDK with the published CLI 1.5.12 baseline: add Auto/Default modes and XHigh/Max effort, omit saved effort for newer fixed Gemini variants and documented Orchestrator slugs, and preserve unknown-model pass-through.

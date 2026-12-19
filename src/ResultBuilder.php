@@ -119,6 +119,7 @@ final class ResultBuilder
             }
             $call->state = $event->state;
             $call->error = $event->toolError ?? $call->error;
+            $call->output = $event->toolOutput ?? $call->output;
             $call->durationSeconds = $event->durationSeconds ?? $call->durationSeconds;
         }
 
@@ -198,6 +199,9 @@ final class ResultBuilder
             metadata: $metadata,
             exitCode: $exitCode,
             finishedReason: $this->result?->finishedReason,
+            structuredOutput: $this->result?->structuredOutput,
+            jsonSchema: $this->result?->jsonSchema,
+            rawStatus: $this->result?->rawStatus,
         );
     }
 }

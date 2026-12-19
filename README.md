@@ -66,6 +66,18 @@ future strings; it is `null` when absent. For example, `print_timeout` can
 accompany a partial answer. Inspect it alongside `status` and `exitCode`; the SDK
 does not infer a different status or exit code from this field.
 
+`Result::$rawStatus` keeps the CLI spelling. Both `CANCELED` and `CANCELLED`
+map to `ResultStatus::Cancelled`. The SDK also recognizes `INTERRUPTED`,
+`INVALID`, `WAITING` and `RUNNING`. Only `SUCCESS` counts as success.
+Command steps expose text from `tool_info.output` through
+`StepUpdateEvent::$toolOutput` and `$result->commands()[0]->output` when present.
+
+With `RunOptions(schema: ...)`, read the parsed value from
+`$result->structuredOutput` and the enforced schema from `$result->jsonSchema`.
+The original response text remains available. CLI 1.5.29+ accepts a top-level
+schema file but blocks external schema loads. Bundle references into `$defs`
+and use internal references such as `#/$defs/item`.
+
 `RunOptions::$printTimeout` is the CLI's turn limit. `RunOptions::$timeout` is
 the SDK's process deadline and throws `ProcessTimedOut`, potentially before a
 result arrives. Allow time for the CLI's retries/thinking and post-result
@@ -102,6 +114,12 @@ $resumed->query('Now add a test for it.');
 
 `agy --continue` resumes whatever conversation the CLI touched last, which on a
 shared machine is not necessarily yours. The SDK does not offer it.
+
+CLI 1.5.20+ fails on a missing conversation ID. Check the returned status or
+use `resultOrFail()`. A process that produces no result throws `ProcessFailed`.
+If a CLI reports a different root ID on resume, the SDK throws `RunFailed`
+before adopting it. Save the full ID. In 1.6.0 headless sessions are hidden
+from search and Remote Control lists by default until resumed interactively.
 
 ### One process per turn, or one per conversation
 
@@ -157,8 +175,15 @@ new SessionOptions(dangerouslyBypassPermissions: true);
 The default `mode: null` omits `--mode` and inherits the CLI's settings and
 defaults. Unsaved mode defaults to Auto where available in CLI 1.5.7+, subject
 to account, platform and sandbox restrictions. Use `ExecutionMode::Default` or
-`ExecutionMode::Auto` to request either explicitly. Auto falls back to Default
-when unavailable; the SDK does not attest the mode actually selected.
+`ExecutionMode::Auto` to request either explicitly. Default sends
+`--settings={"agentMode":""}` for this invocation because CLI 1.6.0 ignores
+`--mode=default`. Auto falls back to Default when unavailable.
+
+Under [Auto](https://antigravity.google/docs/cli/modes/), eligible reads
+outside the workspace can proceed without approval since 1.5.14. Since
+1.5.16 this can also include writes in other repositories and additive edits
+on safe paths. In 1.6.0 consumer Auto can approve MCP calls flagged read-only
+without a destructive hint. Explicit Ask, Deny and administrator rules apply.
 
 `sandbox: true` requests `--sandbox`. In CLI 1.4.4+ it has no effect when the
 host cannot provide a sandbox, and CLI permissions can allow commands outside
@@ -235,7 +260,8 @@ every model. Neon and Hydrogen base models support XHigh. See the official
 The 1.5.12 documentation adds fixed-budget Orchestrator and newer explicit
 effort variants. The helper also excludes `gemini-pro-orchestrator`,
 `gemini-pro-orchestrator-argon`, `gemini-pro-orchestrator-neon`, and Gemini
-variants ending in `-xhigh` or `-max`. These additions follow the documented
+variants ending in `-xhigh` or `-max`. It also recognizes the documented
+names `Orchestrator (Carbon)` and `Orchestrator (Neon)`. These exclusions follow the documented
 fixed-budget/encoded-effort rules; they have not been live-probed by this suite.
 Use `$agy->report('/effort')` to inspect the configured model without a model
 turn. This standalone command is read-only and accepts no effort argument.
@@ -250,6 +276,12 @@ Command construction uses this same helper to omit `--effort` for unsupported
 models, including saved effort values on resumed sessions. The selected model,
 other options, and the immutable session options are preserved. Null effort always
 omits the flag, for every model.
+
+CLI 1.5.20+ accepts XHigh and Max for custom models, including
+`gemini-api://` URLs. The provider still determines which levels work.
+With no override, CLI 1.5.31+ can use a family-specific default. A resumed
+conversation may select a fallback if the previous model was removed.
+Check `$result->init?->model` when available.
 
 ## Reports and commands
 
@@ -271,6 +303,19 @@ stderr are kept. No percentage, reset time or account detail is ever invented.
 command's exit code. A nonzero exit makes quota unavailable even if stdout
 resembles a quota row. In CLI 1.5.11+, API-key quota commands exit 2; this does
 not establish that the caller is signed out.
+
+Three optional read-only commands return `CommandOutput` with stdout,
+stderr and the exit code, including nonzero exits. Call these only on
+versions that support them. The SDK never invokes them during a turn.
+
+```php
+$agy->conversations(); // 1.5.19+ lists local history and disk usage
+$agy->usage();         // 1.5.22+ raw quota output, JSON by default
+$agy->loginStatus();   // 1.5.28+ signed in (0) or signed out (1)
+```
+
+For `usage()`, pass a `Value\OutputFormat` to request text or streaming JSON.
+Missing quota amounts and informational groups do not imply zero remaining.
 
 The supported command families are wrapped too. Each one runs only when you call
 it; none is a side effect of a run:
@@ -299,6 +344,8 @@ $agy->plugins()->validate('https://github.com/example/plugin');
 Remote control wraps daemon subcommands only. It does not expose the
 `--remote-agent` startup flags restricted for API-key authentication in 1.5.12;
 daemon subcommand behavior with API keys has not been verified here.
+CLI 1.5.32+ rejects daemon startup under ADC. Redact email addresses
+from start and status output before sharing diagnostics.
 
 ### MCP servers
 
@@ -343,10 +390,9 @@ $agy->version();      // null when it cannot be read
 A binary whose version cannot be read is unknown, not incompatible. Compatibility
 is decided by the interface being present.
 
-Published stable coverage baseline: **CLI 1.5.12 (2026-11-19)**, based on the
-release report and [official changelog](https://antigravity.google/changelog).
+Published stable coverage through **[CLI 1.6.0](https://github.com/google-antigravity/antigravity-cli/releases/tag/1.6.0) (2026-12-17)**.
 Installer rollout may lag the published release. Automated tests exercise a
-stand-in CLI and recorded events; they do not certify live 1.5.12 enforcement,
+stand-in CLI and recorded events. They do not certify live 1.6.0 enforcement,
 retry timing, sandbox availability, or token accounting. No minimum CLI version
 has been raised by this baseline.
 
@@ -364,7 +410,8 @@ $agy = new Antigravity('agy', env: [
 ```
 
 Antigravity adopts the local configuration it finds. It has no identity-isolation
-variable to set, and signing in and out is done through the CLI itself.
+variable to set. Use `agy login` or `agy logout` on CLI 1.5.28+ for saved
+OAuth credentials. `agy login --no-browser` still requires a user code.
 
 API-key authentication also requires `modelProvider: gemini` in the CLI's own
 settings; `GEMINI_API_KEY` alone is insufficient. CLI ADC uses
@@ -380,7 +427,7 @@ See the official [authentication documentation](https://antigravity.google/docs/
 | `ProcessFailed` | the process ended without answering the turn |
 | `ProcessTimedOut` | the deadline passed |
 | `ProcessCancelled` | the run was cancelled |
-| `RunFailed` | the turn itself ended unsuccessfully |
+| `RunFailed` | unsuccessful turn via `resultOrFail()`, or a mismatched root ID during resume |
 | `InvalidOptions` | options the CLI cannot honour, rejected before starting |
 | `UnsupportedCapability` | asked for something the CLI does not offer |
 | `InvalidStreamJson` | malformed output, in strict parsing mode |

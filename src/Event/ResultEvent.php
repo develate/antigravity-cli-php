@@ -33,6 +33,9 @@ final readonly class ResultEvent implements Event
         public array $deniedActions,
         private array $raw,
         public ?string $finishedReason = null,
+        public mixed $structuredOutput = null,
+        public array|bool|null $jsonSchema = null,
+        public ?string $rawStatus = null,
     ) {
     }
 
@@ -53,10 +56,12 @@ final readonly class ResultEvent implements Event
         $turns = $result['num_turns'] ?? null;
         $error = $result['error'] ?? null;
         $response = $result['response'] ?? '';
+        $schema = $result['json_schema'] ?? null;
+        $status = is_string($result['status'] ?? null) ? $result['status'] : null;
 
         return new self(
             conversationId: is_string($result['conversation_id'] ?? null) ? $result['conversation_id'] : '',
-            status: ResultStatus::parse(is_string($result['status'] ?? null) ? $result['status'] : null),
+            status: ResultStatus::parse($status),
             response: is_string($response) ? $response : '',
             error: is_string($error) && $error !== '' ? $error : null,
             durationSeconds: is_numeric($duration) ? (float) $duration : null,
@@ -65,6 +70,9 @@ final readonly class ResultEvent implements Event
             deniedActions: $denied,
             raw: $payload,
             finishedReason: is_string($result['finished_reason'] ?? null) ? $result['finished_reason'] : null,
+            structuredOutput: $result['structured_output'] ?? null,
+            jsonSchema: is_array($schema) || is_bool($schema) ? $schema : null,
+            rawStatus: $status,
         );
     }
 

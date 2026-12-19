@@ -9,6 +9,7 @@ enum StepType: string
     case UserInput = 'user_input';
     case AgentResponse = 'agent_response';
     case Tool = 'tool';
+    case Checkpoint = 'checkpoint';
     case SystemMessage = 'system_message';
     case Unknown = 'unknown';
 

@@ -7,6 +7,7 @@ namespace Develate\AntigravityCli\Transport;
 use Develate\AntigravityCli\Exception\InvalidOptions;
 use Develate\AntigravityCli\RunOptions;
 use Develate\AntigravityCli\SessionOptions;
+use Develate\AntigravityCli\Value\ExecutionMode;
 use Develate\AntigravityCli\Value\ModelCapabilities;
 
 /**
@@ -105,7 +106,10 @@ final readonly class ArgumentBuilder
         if ($session->agent !== null) {
             $flags[] = '--agent='.$session->agent;
         }
-        if ($session->mode !== null) {
+        if ($session->mode === ExecutionMode::Default) {
+            // --mode=default is ignored. Only an explicit empty agentMode overrides saved Auto.
+            $flags[] = '--settings={"agentMode":""}';
+        } elseif ($session->mode !== null) {
             $flags[] = '--mode='.$session->mode->value;
         }
         if ($session->sandbox) {

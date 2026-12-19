@@ -87,6 +87,21 @@ final class AntigravityTest extends TestCase
         self::assertSame(0, $quota->exitCode);
     }
 
+    public function test_read_only_subcommands_preserve_the_cli_output_and_exit_code(): void
+    {
+        $runner = $this->createMock(CommandRunner::class);
+        $runner->method('tryRun')->willReturnCallback(static fn (array $args): CommandOutput => match ($args) {
+            ['login', '--status'] => new CommandOutput(1, '', 'not signed in'),
+            ['usage', '--output-format=json'] => new CommandOutput(2, '', 'unavailable'),
+            ['conversations', 'list'] => new CommandOutput(0, 'saved', ''),
+        });
+        $client = new Antigravity(runner: $runner);
+
+        self::assertSame(1, $client->loginStatus()->exitCode);
+        self::assertSame('unavailable', $client->usage()->stderr);
+        self::assertSame('saved', $client->conversations()->stdout);
+    }
+
     public function test_quota_from_a_silent_binary_is_unavailable(): void
     {
         $quota = (new Antigravity('/bin/echo'))->quota();
