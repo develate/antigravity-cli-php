@@ -25,9 +25,21 @@ final readonly class Mcp
         $output = $this->runner->run(['mcp', 'list']);
 
         $names = [];
+        $table = false;
         foreach ($output->lines() as $line) {
             if (stripos($line, 'No MCP servers') !== false) {
                 return [];
+            }
+            // Newer CLIs print a table whose columns are at least two spaces apart.
+            if (!$table && $names === [] && preg_match('/^NAME\s+TYPE\s+STATUS\b/', $line) === 1) {
+                $table = true;
+
+                continue;
+            }
+            if ($table) {
+                $names[] = (preg_split('/\s{2,}/', $line) ?: [$line])[0];
+
+                continue;
             }
             $name = trim(explode(' ', ltrim($line, "-* \t"))[0] ?? '');
             $name = rtrim($name, ':');
@@ -59,6 +71,10 @@ final readonly class Mcp
         }
         if ($type !== null && !in_array($type, ['stdio', 'http'], true)) {
             throw new InvalidOptions('The MCP server type must be stdio or http.');
+        }
+
+        if ($type === 'http') {
+            self::assertHttpAuthority($arguments[0]);
         }
 
         $flags = $type === null ? [] : ['--type='.$type];
@@ -117,6 +133,24 @@ final readonly class Mcp
         self::assertName($name);
 
         return $this->runner->run(['mcp', 'disable', $name]);
+    }
+
+    /**
+     * CLI 1.6.4 saves these URLs without complaint although it no longer
+     * accepts them for a connection. The URL is left out of the message
+     * because it can hold a password.
+     */
+    private static function assertHttpAuthority(string $url): void
+    {
+        if (preg_match('~^https?://([^/?#]*)~i', $url, $matches) !== 1) {
+            return;
+        }
+        if (str_contains($matches[1], '@')) {
+            throw new InvalidOptions('An HTTP MCP server URL must not contain credentials. Send them as a header.');
+        }
+        if (str_ends_with($matches[1], ':')) {
+            throw new InvalidOptions('An HTTP MCP server URL must not have an empty port.');
+        }
     }
 
     private static function assertName(string $name): void

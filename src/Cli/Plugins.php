@@ -15,12 +15,38 @@ final readonly class Plugins
     {
     }
 
-    /** @return list<string> */
+    /**
+     * The installed plugin names, enabled or not.
+     *
+     * A listing in an unrecognised layout is returned as its raw lines.
+     *
+     * @return list<string>
+     */
     public function list(): array
     {
-        return $this->runner->run(['plugin', 'list'])->lines();
+        $lines = $this->runner->run(['plugin', 'list'])->lines();
+
+        if (stripos($lines[0] ?? '', 'No plugins installed') === 0) {
+            return [];
+        }
+        if (stripos($lines[0] ?? '', 'Installed plugins:') !== 0) {
+            return $lines;
+        }
+
+        $names = [];
+        foreach ($lines as $line) {
+            if (preg_match('/^- (.+) \([^()]*\)$/', $line, $matches) === 1) {
+                $names[] = $matches[1];
+            }
+        }
+
+        return $names;
     }
 
+    /**
+     * Install and enable a plugin. Its hooks become active immediately: the
+     * review step of the interactive `/plugin` command does not apply here.
+     */
     public function install(string $target): CommandOutput
     {
         self::assertTarget($target);

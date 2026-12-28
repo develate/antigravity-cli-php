@@ -103,6 +103,7 @@ final class ArgumentBuilderTest extends TestCase
             'gemini-3.8-flash-low', 'gemini-3.8-flash-medium', 'gemini-3.8-flash-high',
             'GEMINI-3.1-PRO-HIGH', 'gemini-future-medium',
             'gemini-4-neon-xhigh', 'GEMINI-4-HYDROGEN-XHIGH', 'gemini-future-max',
+            'gemini-helium-low', 'gemini-helium-medium', 'gemini-helium-high', 'gemini-helium-xhigh',
             'gemini-pro-orchestrator', 'gemini-pro-orchestrator-argon',
             'gemini-pro-orchestrator-neon', 'GEMINI-PRO-ORCHESTRATOR-NEON',
             'Orchestrator (Carbon)', 'ORCHESTRATOR (NEON)',
@@ -132,6 +133,7 @@ final class ArgumentBuilderTest extends TestCase
     {
         yield 'null default' => [null];
         yield 'empty default' => [''];
+        yield 'gemini-helium' => ['gemini-helium'];
         foreach ([
             'gemini-3.8-flash', 'gemini-3.1-pro', 'custom-model', 'custom-high',
             'vendor/custom-thinking', 'claude-future-thinking', 'claude-opus-4-6',

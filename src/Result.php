@@ -25,6 +25,8 @@ final readonly class Result
      * @param  list<ToolCall>  $toolCalls
      * @param  list<Event>  $events
      * @param  list<CommandResultEvent>  $reports
+     * @param  string  $diagnostics  what the CLI wrote to stderr during the turn. Healthy runs write
+     *                               here too, and it can hold sign-in URLs, so redact before sharing
      */
     public function __construct(
         public string $conversationId,
@@ -46,6 +48,7 @@ final readonly class Result
         public mixed $structuredOutput = null,
         public array|bool|null $jsonSchema = null,
         public ?string $rawStatus = null,
+        public string $diagnostics = '',
     ) {
     }
 

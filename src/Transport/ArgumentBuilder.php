@@ -157,7 +157,7 @@ final readonly class ArgumentBuilder
     /**
      * Seconds, in the Go duration syntax `--print-timeout` parses.
      */
-    private static function duration(float $seconds): string
+    public static function duration(float $seconds): string
     {
         return rtrim(rtrim(sprintf('%.3F', $seconds), '0'), '.').'s';
     }

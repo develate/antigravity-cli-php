@@ -72,6 +72,13 @@ map to `ResultStatus::Cancelled`. The SDK also recognizes `INTERRUPTED`,
 Command steps expose text from `tool_info.output` through
 `StepUpdateEvent::$toolOutput` and `$result->commands()[0]->output` when present.
 
+`Result::$diagnostics` holds what the CLI wrote to stderr during the turn.
+Healthy runs write there too, so its presence is not a failure. Look there when
+an extra directory seems to be missing: since CLI 1.6.1 relative and `~` paths
+in `additionalDirectories` resolve against the working directory, and missing
+ones are skipped with a warning. Redact it before sharing, because a signed-out
+run can print a sign-in URL.
+
 With `RunOptions(schema: ...)`, read the parsed value from
 `$result->structuredOutput` and the enforced schema from `$result->jsonSchema`.
 The original response text remains available. CLI 1.5.29+ accepts a top-level
@@ -81,7 +88,8 @@ and use internal references such as `#/$defs/item`.
 `RunOptions::$printTimeout` is the CLI's turn limit. `RunOptions::$timeout` is
 the SDK's process deadline and throws `ProcessTimedOut`, potentially before a
 result arrives. Allow time for the CLI's retries/thinking and post-result
-shutdown (bounded to 30 seconds in CLI 1.5.5+). Process-per-turn streams drain
+shutdown (bounded to 30 seconds in CLI 1.5.5+). CLI 1.6.2+ is recommended:
+earlier versions could hang after an error or leave background tasks running. Process-per-turn streams drain
 until process exit; persistent streams end each turn at `result`.
 
 ### Cancelling
@@ -118,8 +126,10 @@ shared machine is not necessarily yours. The SDK does not offer it.
 CLI 1.5.20+ fails on a missing conversation ID. Check the returned status or
 use `resultOrFail()`. A process that produces no result throws `ProcessFailed`.
 If a CLI reports a different root ID on resume, the SDK throws `RunFailed`
-before adopting it. Save the full ID. In 1.6.0 headless sessions are hidden
-from search and Remote Control lists by default until resumed interactively.
+before adopting it. Save the full ID. Since 1.6.0 headless sessions are hidden
+from search and Remote Control lists by default until resumed interactively. In
+1.6.4 they still appear in `/resume` and Agent View unless the CLI's
+`showHeadlessSessions` setting is off.
 
 ### One process per turn, or one per conversation
 
@@ -184,11 +194,16 @@ outside the workspace can proceed without approval since 1.5.14. Since
 1.5.16 this can also include writes in other repositories and additive edits
 on safe paths. In 1.6.0 consumer Auto can approve MCP calls flagged read-only
 without a destructive hint. Explicit Ask, Deny and administrator rules apply.
+Since 1.6.2 a saved Ask rule wins over an Allow rule for the same target, which
+a headless run reports as a denial.
 
 `sandbox: true` requests `--sandbox`. In CLI 1.4.4+ it has no effect when the
 host cannot provide a sandbox, and CLI permissions can allow commands outside
 the sandbox. `Capability::Sandbox` reports flag support only. Neither that
 capability nor the init event's permission mode proves active containment.
+Use CLI 1.6.3+ when relying on `sandbox` or the permission bypass. Earlier
+versions had a startup race that could clear the sandbox or override
+administrator controls.
 
 A headless run cannot answer a permission prompt, so a sandboxed run denies what
 it cannot approve and says so on the result:
@@ -243,7 +258,7 @@ The helper means **separately adjustable effort**, not whether the model reasons
 
 `Effort` includes `Low`, `Medium`, `High`, `XHigh` and `Max`. The CLI validates
 which tiers the selected model offers; the enum does not promise all five for
-every model. Neon and Hydrogen base models support XHigh. See the official
+every model. Neon, Helium and Hydrogen base models support XHigh. See the official
 [effort documentation](https://antigravity.google/docs/cli/commands/effort/) and
 [model documentation](https://antigravity.google/docs/models).
 
@@ -281,7 +296,9 @@ CLI 1.5.20+ accepts XHigh and Max for custom models, including
 `gemini-api://` URLs. The provider still determines which levels work.
 With no override, CLI 1.5.31+ can use a family-specific default. A resumed
 conversation may select a fallback if the previous model was removed.
-Check `$result->init?->model` when available.
+Check `$result->init?->model` when available. Since 1.6.2 the default model for
+Gemini API keys is the top recommended one, so select a model explicitly when
+cost or output must stay stable.
 
 ## Reports and commands
 
@@ -301,7 +318,8 @@ When the output is not recognised, `available` is `false` and the raw text and
 stderr are kept. No percentage, reset time or account detail is ever invented.
 `PrintReport::$exitCode` and `QuotaReport::$exitCode` retain the standalone
 command's exit code. A nonzero exit makes quota unavailable even if stdout
-resembles a quota row. In CLI 1.5.11+, API-key quota commands exit 2; this does
+resembles a quota row. A timeout passed to `report()` or `quota()` also reaches
+the CLI as a slightly shorter `--print-timeout`, honoured since CLI 1.6.2. In CLI 1.5.11+, API-key quota commands exit 2; this does
 not establish that the caller is signed out.
 
 Three optional read-only commands return `CommandOutput` with stdout,
@@ -315,6 +333,9 @@ $agy->loginStatus();   // 1.5.28+ signed in (0) or signed out (1)
 ```
 
 For `usage()`, pass a `Value\OutputFormat` to request text or streaming JSON.
+`conversations(limit: 0, sort: 'age')` lists everything; CLI 1.6.4 otherwise
+shows only the 20 largest. A signed-out run can wait about a minute for a
+sign-in, so check `loginStatus()` first where OAuth credentials are expected.
 Missing quota amounts and informational groups do not imply zero remaining.
 
 The supported command families are wrapped too. Each one runs only when you call
@@ -333,6 +354,11 @@ $agy->install();  // writes to the shell profile
 
 `mcp()` and `plugins()` edit configuration shared by every Antigravity session on
 the machine.
+
+`plugins()->list()` returns plugin names. `plugins()->install()` also enables the
+plugin and its hooks at once, without the review step of the interactive
+`/plugin` command, so check the source first. Removing a plugin that is not
+installed throws `ProcessFailed` since CLI 1.6.2.
 
 Plugin validation accepts a directory, ZIP archive or GitHub URL (CLI 1.5.11+):
 
@@ -371,7 +397,11 @@ Adding an existing name updates its configuration. Mutation methods return
 `CommandOutput` and throw `ProcessFailed` when the CLI exits unsuccessfully.
 The existing `add('name', ['command', 'argument'])` API also accepts named
 `env`, `headers`, and `type` (`stdio` or `http`) arguments. Values are passed as
-individual process arguments, without shell interpolation.
+individual process arguments, without shell interpolation. HTTP URLs containing
+credentials or an empty port are rejected with `InvalidOptions`, because CLI
+1.6.4 saves them but no longer accepts them for a connection. Use a header for
+credentials. Changing servers rewrites the CLI's configuration file without any
+comments in it.
 
 These operations use the CLI's shared user configuration. Configure servers
 before starting sessions; the SDK does not inject temporary MCP settings into
@@ -390,9 +420,9 @@ $agy->version();      // null when it cannot be read
 A binary whose version cannot be read is unknown, not incompatible. Compatibility
 is decided by the interface being present.
 
-Published stable coverage through **[CLI 1.6.0](https://github.com/google-antigravity/antigravity-cli/releases/tag/1.6.0) (2026-12-17)**.
+Published stable coverage through **[CLI 1.6.4](https://github.com/google-antigravity/antigravity-cli/releases/tag/1.6.4) (2026-12-24)**.
 Installer rollout may lag the published release. Automated tests exercise a
-stand-in CLI and recorded events. They do not certify live 1.6.0 enforcement,
+stand-in CLI and recorded events. They do not certify live 1.6.4 enforcement,
 retry timing, sandbox availability, or token accounting. No minimum CLI version
 has been raised by this baseline.
 
@@ -412,6 +442,8 @@ $agy = new Antigravity('agy', env: [
 Antigravity adopts the local configuration it finds. It has no identity-isolation
 variable to set. Use `agy login` or `agy logout` on CLI 1.5.28+ for saved
 OAuth credentials. `agy login --no-browser` still requires a user code.
+Set `AGY_CLI_DISABLE_AUTO_UPDATE` to `true` to keep a pinned CLI version. Other
+values such as `1` only work since 1.6.2.
 
 API-key authentication also requires `modelProvider: gemini` in the CLI's own
 settings; `GEMINI_API_KEY` alone is insufficient. CLI ADC uses
@@ -425,7 +457,7 @@ See the official [authentication documentation](https://antigravity.google/docs/
 | --- | --- |
 | `AntigravityNotFound` | the binary is missing or not executable |
 | `ProcessFailed` | the process ended without answering the turn |
-| `ProcessTimedOut` | the deadline passed |
+| `ProcessTimedOut` | the deadline of a run or command passed |
 | `ProcessCancelled` | the run was cancelled |
 | `RunFailed` | unsuccessful turn via `resultOrFail()`, or a mismatched root ID during resume |
 | `InvalidOptions` | options the CLI cannot honour, rejected before starting |

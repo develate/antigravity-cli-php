@@ -191,6 +191,34 @@ final class SessionTest extends TestCase
         self::assertSame('run_command', $result->toolCalls()[0]->name);
     }
 
+    /**
+     * CLI 1.6.2 runs parallel-safe tools of one turn at the same time.
+     */
+    public function test_interleaved_tool_updates_stay_with_their_own_call(): void
+    {
+        $step = static fn (int $index, string $state, array $info): string => (string) json_encode(['event' => 'step_update', 'step_update' => [
+            'conversation_id' => Fixtures::CONVERSATION,
+            'step_index' => $index,
+            'state' => $state,
+            'step_type' => 'tool',
+            'tool_name' => 'run_command',
+            'tool_info' => $info,
+        ]]);
+        $transport = new ScriptedTransport([[
+            Fixtures::init(),
+            $step(3, 'ACTIVE', ['parameters' => ['CommandLine' => 'first']]),
+            $step(4, 'ACTIVE', ['parameters' => ['CommandLine' => 'second']]),
+            $step(4, 'DONE', ['output' => 'two']),
+            $step(3, 'ERROR', ['error' => ['type' => 'TOOL_ERROR', 'message' => 'one failed']]),
+            '{"event":"result","result":{"conversation_id":"'.Fixtures::CONVERSATION.'","status":"SUCCESS","response":"done","num_turns":1}}',
+        ]]);
+
+        [$first, $second] = (new Session($transport, new SessionOptions))->query('go')->commands();
+
+        self::assertSame(['first', true, null], [$first->commandLine, $first->failed, $first->output]);
+        self::assertSame(['second', false, 'two'], [$second->commandLine, $second->failed, $second->output]);
+    }
+
     public function test_an_unsuccessful_turn_is_reported_rather_than_thrown(): void
     {
         $session = $this->session([[

@@ -163,7 +163,7 @@ final class Run implements \IteratorAggregate
                 throw new ProcessFailed($process->exitCode ?? 1, $process->stderr);
             }
 
-            $this->result = $builder->build($this->metadata, $process->exitCode);
+            $this->result = $builder->build($this->metadata, $process->exitCode, $process->stderr);
             $this->completed = true;
 
             if ($this->onComplete !== null) {

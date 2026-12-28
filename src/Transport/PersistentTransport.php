@@ -51,6 +51,7 @@ final class PersistentTransport implements Transport
 
         try {
             $process = $this->ensureStarted($request);
+            $earlierStderr = strlen($process->stderr());
             $process->write(ArgumentBuilder::inputMessage($request->prompt));
 
             $seenResult = false;
@@ -74,7 +75,10 @@ final class PersistentTransport implements Transport
                 $this->close();
             }
 
-            return $process->result();
+            // stderr accumulates over the process, but a turn reports only its own.
+            $result = $process->result();
+
+            return new ProcessResult($result->exitCode, substr($result->stderr, $earlierStderr));
         } catch (\Throwable $exception) {
             $this->close();
 

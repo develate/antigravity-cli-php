@@ -6,8 +6,10 @@ namespace Develate\AntigravityCli\Cli;
 
 use Develate\AntigravityCli\Exception\AntigravityNotFound;
 use Develate\AntigravityCli\Exception\ProcessFailed;
+use Develate\AntigravityCli\Exception\ProcessTimedOut;
 use Develate\AntigravityCli\Process\AntigravityExecutable;
 use Symfony\Component\Process\Exception\ProcessFailedException as SymfonyProcessFailed;
+use Symfony\Component\Process\Exception\ProcessTimedOutException as SymfonyProcessTimedOut;
 use Symfony\Component\Process\Exception\RuntimeException as SymfonyRuntimeException;
 use Symfony\Component\Process\Process;
 
@@ -34,6 +36,7 @@ class CommandRunner
      * @param  list<string>  $arguments
      *
      * @throws ProcessFailed when the command exits non-zero
+     * @throws ProcessTimedOut when the deadline passes
      */
     public function run(array $arguments, ?float $timeout = null): CommandOutput
     {
@@ -56,6 +59,8 @@ class CommandRunner
      * answer rather than an error.
      *
      * @param  list<string>  $arguments
+     *
+     * @throws ProcessTimedOut when the deadline passes
      */
     public function tryRun(array $arguments, ?float $timeout = null): CommandOutput
     {
@@ -79,6 +84,13 @@ class CommandRunner
                 $failed->getOutput(),
                 $failed->getErrorOutput(),
             );
+        } catch (SymfonyProcessTimedOut $exception) {
+            // Symfony's message quotes the whole command line, which can hold
+            // MCP credentials, so it is neither repeated nor chained.
+            throw new ProcessTimedOut(sprintf(
+                'Antigravity command did not finish within %s seconds.',
+                $exception->getExceededTimeout() ?? 'the allowed',
+            ));
         } catch (SymfonyRuntimeException $exception) {
             throw new AntigravityNotFound(
                 sprintf('Antigravity binary "%s" could not be started.', $this->binary),

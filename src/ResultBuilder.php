@@ -180,7 +180,7 @@ final class ResultBuilder
         return implode('', $this->stepText);
     }
 
-    public function build(RunMetadata $metadata, ?int $exitCode): Result
+    public function build(RunMetadata $metadata, ?int $exitCode, string $diagnostics = ''): Result
     {
         return new Result(
             conversationId: $this->conversationId ?? '',
@@ -202,6 +202,7 @@ final class ResultBuilder
             structuredOutput: $this->result?->structuredOutput,
             jsonSchema: $this->result?->jsonSchema,
             rawStatus: $this->result?->rawStatus,
+            diagnostics: $diagnostics,
         );
     }
 }

@@ -14,6 +14,7 @@ use Develate\AntigravityCli\Process\AntigravityExecutable;
 use Develate\AntigravityCli\Report\PrintReport;
 use Develate\AntigravityCli\Report\QuotaReport;
 use Develate\AntigravityCli\Report\ReportParser;
+use Develate\AntigravityCli\Transport\ArgumentBuilder;
 use Develate\AntigravityCli\Transport\ExecTransport;
 use Develate\AntigravityCli\Transport\PersistentTransport;
 use Develate\AntigravityCli\Transport\Transport;
@@ -238,10 +239,17 @@ final class Antigravity
      *
      * Kept apart from conversation streams: these carry no conversation id and
      * belong to no turn.
+     *
+     * An explicit timeout is also given to the CLI, slightly shortened, so it
+     * can report its own timeout first. CLIs before 1.6.2 ignore that and stop
+     * these commands after 20 seconds.
      */
     public function report(string $slashCommand, ?float $timeout = null): PrintReport
     {
         $arguments = ['--print='.$slashCommand, '--output-format=text'];
+        if ($timeout !== null && $timeout > 0) {
+            $arguments[] = '--print-timeout='.ArgumentBuilder::duration($timeout * 0.9);
+        }
         $output = $this->runner->tryRun($arguments, $timeout ?? 120.0);
 
         return new PrintReport(
@@ -264,10 +272,30 @@ final class Antigravity
         return $this->runner->tryRun(['usage', '--output-format='.$format->value], $timeout ?? 120.0);
     }
 
-    /** List locally saved conversations and disk usage (CLI 1.5.19+). */
-    public function conversations(?float $timeout = null): CommandOutput
+    /**
+     * List locally saved conversations and disk usage (CLI 1.5.19+).
+     *
+     * @param  int|null  $limit  how many to show, 0 for all; null keeps the CLI's default (20 in 1.6.4)
+     * @param  'size'|'age'|null  $sort  null keeps the CLI's default (size in 1.6.4)
+     */
+    public function conversations(?float $timeout = null, ?int $limit = null, ?string $sort = null): CommandOutput
     {
-        return $this->runner->tryRun(['conversations', 'list'], $timeout ?? 60.0);
+        if ($limit !== null && $limit < 0) {
+            throw new InvalidOptions('The conversation limit must not be negative.');
+        }
+        if ($sort !== null && !in_array($sort, ['size', 'age'], true)) {
+            throw new InvalidOptions('Conversations can be sorted by size or age.');
+        }
+
+        $arguments = ['conversations', 'list'];
+        if ($limit !== null) {
+            $arguments[] = '--limit='.$limit;
+        }
+        if ($sort !== null) {
+            $arguments[] = '--sort='.$sort;
+        }
+
+        return $this->runner->tryRun($arguments, $timeout ?? 60.0);
     }
 
     public function changelog(?float $timeout = null): CommandOutput

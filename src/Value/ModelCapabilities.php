@@ -16,7 +16,8 @@ final class ModelCapabilities
      *
      * The original Claude exclusions were verified with agy 1.1.27. The
      * 1.5.12 documentation also describes fixed-budget Orchestrator models
-     * and explicit Gemini effort variants, including XHigh.
+     * and explicit Gemini effort variants, including XHigh. Gemini Helium
+     * follows the same rule, verified with agy 1.6.4.
      */
     public static function supportsReasoningEffort(?string $model = null): bool
     {

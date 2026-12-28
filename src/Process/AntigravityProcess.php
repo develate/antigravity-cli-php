@@ -199,6 +199,8 @@ final class AntigravityProcess
 
     public function result(): ProcessResult
     {
+        $this->drainStderr();
+
         return new ProcessResult($this->process?->getExitCode(), $this->stderr);
     }
 

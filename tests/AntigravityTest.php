@@ -102,6 +102,55 @@ final class AntigravityTest extends TestCase
         self::assertSame('saved', $client->conversations()->stdout);
     }
 
+    public function test_conversation_listing_can_lift_the_default_limit(): void
+    {
+        $output = new CommandOutput(0, 'saved', '');
+        $runner = $this->createMock(CommandRunner::class);
+        $runner->expects(self::once())->method('tryRun')
+            ->with(['conversations', 'list', '--limit=0', '--sort=age'], 60.0)
+            ->willReturn($output);
+
+        self::assertSame($output, (new Antigravity(runner: $runner))->conversations(limit: 0, sort: 'age'));
+    }
+
+    public function test_invalid_conversation_listing_options_do_not_start_a_process(): void
+    {
+        $runner = $this->createMock(CommandRunner::class);
+        $runner->expects(self::never())->method('tryRun');
+        $agy = new Antigravity(runner: $runner);
+
+        foreach ([['limit' => -1], ['sort' => 'name']] as $options) {
+            try {
+                $agy->conversations(...$options);
+                self::fail('Invalid listing options must be rejected.');
+            } catch (InvalidOptions) {
+            }
+        }
+    }
+
+    public function test_an_explicit_report_timeout_reaches_the_cli_before_the_sdk_deadline(): void
+    {
+        $runner = $this->createMock(CommandRunner::class);
+        $runner->expects(self::once())->method('tryRun')
+            ->with(['--print=/usage', '--output-format=text', '--print-timeout=27s'], 30.0)
+            ->willReturn(new CommandOutput(0, '', ''));
+
+        (new Antigravity(runner: $runner))->report('/usage', 30.0);
+    }
+
+    public function test_a_turn_carries_only_its_own_diagnostics(): void
+    {
+        $session = $this->agy()->persistentSession();
+
+        $first = $session->query('one');
+        $second = $session->query('two');
+        $session->close();
+
+        self::assertStringContainsString('Language server version', $first->diagnostics);
+        self::assertSame('', $second->diagnostics);
+        self::assertStringContainsString('Language server version', $this->agy()->query('hello')->diagnostics);
+    }
+
     public function test_quota_from_a_silent_binary_is_unavailable(): void
     {
         $quota = (new Antigravity('/bin/echo'))->quota();
